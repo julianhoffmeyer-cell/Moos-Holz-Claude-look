@@ -9,7 +9,7 @@ import { buildScene, tints } from './scene'
 const phase = atom({ plugin: 'moos-und-holz', key: 'phase' } as const, 'abend' as Phase)
 const status = atom({ plugin: 'moos-und-holz', key: 'status' } as const, 'ruhig' as Status)
 const fokus = atom({ plugin: 'moos-und-holz', key: 'fokus' } as const, false)
-const detail = atom({ plugin: 'moos-und-holz', key: 'detail' } as const, true)
+const detail = atom({ plugin: 'moos-und-holz', key: 'detail' } as const, false)
 const bursts = atom({ plugin: 'moos-und-holz', key: 'bursts' } as const, [] as Burst[])
 const sekunden = atom({ plugin: 'moos-und-holz', key: 'sekunden' } as const, 0)
 const last = atom({ plugin: 'moos-und-holz', key: 'last' } as const, null as Last | null)
@@ -68,8 +68,8 @@ const PANE_TITLE = 'Moos & Holz'
 type Choice = Phase | 'auto'
 const CHOICE_KEY = 'wahl'
 const FOKUS_KEY = 'fokus'
-// Whether the backdrop is the picture in full detail, in layers: on unless the
-// person turned it off.
+// Whether the backdrop is the picture in full detail, in layers. An experiment:
+// off unless the person turned it on, since an app may not draw the layers.
 const DETAIL_KEY = 'detail'
 
 const ALIASES: Record<string, Choice> = {
@@ -149,7 +149,7 @@ const apply = async ($: EngineInterface, p: Phase, isFokus: boolean): Promise<vo
 const refresh = async ($: EngineInterface): Promise<Phase> => {
   const p = await resolvePhase($, await readChoice($))
   await apply($, p, (await $.store.get(FOKUS_KEY)) === true)
-  const isDetailed = (await $.store.get(DETAIL_KEY)) !== false
+  const isDetailed = (await $.store.get(DETAIL_KEY)) === true
   await update($, detail, () => isDetailed)
 
   // Where the light stands today, and the season's wash.
@@ -228,7 +228,7 @@ export const register: Register = on => {
   on('command.run', { command: 'holz' }, async ($, e) => {
     const word = e.args.trim().toLowerCase()
     const list = PHASES.map(p => `${p} (${PHASE_NAMES[p]})`).join(', ')
-    const help = `Tageszeit: ${list}, oder auto. Außerdem: fokus (alles Bewegte an/aus), detail (Bild in voller Detailstufe an/aus), timer 25 (Fokuszeit in Minuten, timer aus), jahreszeit herbst (oder frühling, sommer, winter, auto), name Alex (für die Begrüßung) und panel (Seitenleiste).`
+    const help = `Tageszeit: ${list}, oder auto. Außerdem: fokus (alles Bewegte an/aus), detail (Versuch: Bild in voller Detailstufe an/aus), timer 25 (Fokuszeit in Minuten, timer aus), jahreszeit herbst (oder frühling, sommer, winter, auto), name Alex (für die Begrüßung) und panel (Seitenleiste).`
 
     if (word === '') {
       const choice = await readChoice($)
@@ -298,7 +298,7 @@ export const register: Register = on => {
 
       return {
         text: isOn
-          ? 'Der Hintergrund zeigt das Bild jetzt in voller Detailstufe, in vier Ebenen.'
+          ? 'Versuch: Der Hintergrund zeigt das Bild jetzt in voller Detailstufe, in vier Ebenen. Bleibt er leer oder zerstückelt, stellt /holz detail aus die einfache Fassung wieder her.'
           : 'Der Hintergrund zeigt das Bild jetzt in der einfachen Fassung, als eine Ebene mit Glühwürmchen und Schimmer.',
       }
     }
@@ -401,18 +401,25 @@ export const register: Register = on => {
       const tall = Math.round(DETAIL_H * 1.25)
       const light = tints(await read($, phase), await read($, saison), DETAIL_W, tall)
       const fade = `<defs><linearGradient id="foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${DETAIL_DARK}" stop-opacity="0"/><stop offset="1" stop-color="${DETAIL_DARK}"/></linearGradient></defs><rect y="${Math.round(DETAIL_H * 0.93)}" width="${DETAIL_W}" height="${Math.round(DETAIL_H * 0.07) + 2}" fill="url(#foot)"/>`
+      // Each drawing says its own size, so a surface that sizes a drawing by its
+      // markup gives every layer the same box. The first lies in the flow and
+      // gives the frame its height; the others are placed over it.
       const frame = (inner: string): string =>
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${DETAIL_W} ${tall}" preserveAspectRatio="xMidYMin slice">${inner}</svg>`
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${DETAIL_W}" height="${tall}" viewBox="0 0 ${DETAIL_W} ${tall}" preserveAspectRatio="xMidYMin slice">${inner}</svg>`
       const last = DETAIL.length - 1
+      const layer = (inner: string, i: number) => (
+        <Svg
+          source={frame(`${i === 0 ? `<rect width="${DETAIL_W}" height="${tall}" fill="${DETAIL_DARK}"/>` : ''}${inner}${i === last ? fade + light : ''}`)}
+          alt={i === 0 ? 'Ein Fluss im Wald bei Sonnenuntergang, als Illustration' : `Ein Fluss im Wald bei Sonnenuntergang, Ebene ${i + 1}`}
+        />
+      )
 
       return (
-        <Box position="relative" width="100%" height="100%">
-          {DETAIL.map((inner, i) => (
-            <Box position="absolute" top={0} left={0} right={0} bottom={0}>
-              <Svg
-                source={frame(`${i === 0 ? `<rect width="${DETAIL_W}" height="${tall}" fill="${DETAIL_DARK}"/>` : ''}${inner}${i === last ? fade + light : ''}`)}
-                alt={i === 0 ? 'Ein Fluss im Wald bei Sonnenuntergang, als Illustration' : `Ein Fluss im Wald bei Sonnenuntergang, Ebene ${i + 1}`}
-              />
+        <Box position="relative">
+          {layer(DETAIL[0] ?? '', 0)}
+          {DETAIL.slice(1).map((inner, i) => (
+            <Box position="absolute" top={0} left={0} right={0}>
+              {layer(inner, i + 1)}
             </Box>
           ))}
         </Box>

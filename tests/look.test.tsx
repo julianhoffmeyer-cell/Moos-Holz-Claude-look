@@ -98,7 +98,7 @@ test('greeting, working word, focus timer and forest words', async ($, on) => {
   await ui.unmount()
 })
 
-test('the backdrop is the picture in four layers, or one when detail is off', async ($, on) => {
+test('the backdrop is one drawing, and four layers when detail is turned on', async ($, on) => {
   mock.clock(on)
   mock.store(on)
   on('command.register', () => ({ value: { command: 'holz' } }))
@@ -109,15 +109,17 @@ test('the backdrop is the picture in four layers, or one when detail is off', as
 
   const BACKDROP = { plugin: 'moos-und-holz', component: 'Backdrop', props: { scene: 'moos-abend', plugin: 'moos-und-holz', glass: false } } as const
   let ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop' } as any)
+  const one = await ui.findAll({ type: 'Svg' })
+  expect(one.length).toBe(1)
+  expect(String(one[0]?.props.source).length < 131072).toBe(true)
+  await ui.unmount()
+
+  await $.command.run({ command: 'holz', args: 'detail an' })
+  ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop' } as any)
   const layers = await ui.findAll({ type: 'Svg' })
   expect(layers.length).toBe(4)
   for (const layer of layers) {
     expect(String(layer.props.source).length < 131072).toBe(true)
   }
-  await ui.unmount()
-
-  await $.command.run({ command: 'holz', args: 'detail aus' })
-  ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop' } as any)
-  expect((await ui.findAll({ type: 'Svg' })).length).toBe(1)
   await ui.unmount()
 })

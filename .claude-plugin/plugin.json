@@ -1,6 +1,6 @@
 {
   "name": "moos-und-holz",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Dunkler Look mit einem Fluss im Wald bei Sonnenuntergang als Hintergrund, passender Farbwelt, Tageszeiten, Statuszeile und Fokus-Modus.",
   "types": "./types/index.d.ts"
 }
