@@ -1,0 +1,5 @@
+{
+  "name": "moos-und-holz",
+  "owner": { "name": "julianhoffmeyer-cell" },
+  "plugins": [{ "name": "moos-und-holz", "source": "./" }]
+}
