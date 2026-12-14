@@ -135,8 +135,10 @@ const apply = async ($: EngineInterface, p: Phase, isFokus: boolean): Promise<vo
     try {
       const set = await $.theme.set(attempt)
 
+      // Not drawn (e.g. no desktop or mobile app attached yet): note it in the
+      // log only, so the status line stays empty.
       if (!set.isDrawn) {
-        $.ui.status(set.reason)
+        $.ui.log(set.reason)
       }
 
       return
